@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>term-chat</title>
+  <style>
+    :root {
+      --bg: #0c0c0c;
+      --fg: #e5e7eb;
+      --muted: #6b7280;
+      --accent: #22c55e;
+      --border: #262626;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--fg);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      color: var(--muted);
+      font-size: 13px;
+    }
+    #log {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .line { white-space: pre-wrap; word-break: break-word; }
+    .sys { color: var(--muted); }
+    .prompt { color: var(--accent); }
+    form {
+      display: flex;
+      gap: 8px;
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+    }
+    input {
+      flex: 1;
+      background: transparent;
+      border: none;
+      color: var(--fg);
+      font: inherit;
+      outline: none;
+    }
+  </style>
+</head>
+<body>
+  <header>term-chat — ketik /help untuk daftar perintah</header>
+  <main id="log"></main>
+  <form id="form">
+    <span id="ps1" class="prompt">user@term:~$</span>
+    <input id="input" autocomplete="off" autofocus placeholder="Tulis pesan atau /command..." />
+  </form>
+  <script>
+    const STORAGE_KEY = "term_chat_history_v1";
+    const NICK_KEY = "term_chat_nick_v1";
+    const logEl = document.getElementById("log");
+    const formEl = document.getElementById("form");
+    const inputEl = document.getElementById("input");
+    const ps1El = document.getElementById("ps1");
+
+    let nick = localStorage.getItem(NICK_KEY) || "user";
+    let history = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+
+    function updatePrompt() {
+      ps1El.textContent = `${nick}@term:~$`;
+    }
+
+    function appendLine(text, cls = "line") {
+      const div = document.createElement("div");
+      div.className = `line ${cls}`;
+      div.textContent = text;
+      logEl.appendChild(div);
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function saveHistory() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(history.slice(-200)));
+    }
+
+    updatePrompt();
+    appendLine("Selamat datang di term-chat. Coba /nick <nama>, /clear, atau /help.", "sys");
+    history.forEach((item) => appendLine(item));
+
+    formEl.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const raw = inputEl.value.trim();
+      if (!raw) return;
+      inputEl.value = "";
+
+      if (raw === "/clear") {
+        history = [];
+        localStorage.removeItem(STORAGE_KEY);
+        logEl.innerHTML = "";
+        appendLine("Riwayat dibersihkan.", "sys");
+        return;
+      }
+      if (raw === "/help") {
+        appendLine("Perintah: /nick <nama>, /clear, /help", "sys");
+        return;
+      }
+      if (raw.startsWith("/nick ")) {
+        const nextNick = raw.slice(6).trim();
+        if (nextNick) {
+          nick = nextNick.replace(/\s+/g, "_");
+          localStorage.setItem(NICK_KEY, nick);
+          updatePrompt();
+          appendLine(`Nickname diubah menjadi ${nick}`, "sys");
+        }
+        return;
+      }
+
+      const line = `${nick}@term:~$ ${raw}`;
+      history.push(line);
+      saveHistory();
+      appendLine(line);
+    });
+  </script>
+</body>
+</html>
