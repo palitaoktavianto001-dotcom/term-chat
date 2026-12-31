@@ -1,141 +1,189 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>term-chat — realtime</title>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>term-chat — terminal realtime</title>
   <style>
     :root {
-      --bg: #0b0f14;
-      --panel: #111822;
-      --border: #233042;
-      --text: #e5edf5;
-      --muted: #8fa3b8;
-      --suami: #38bdf8;
-      --istri: #f472b6;
-      --ok: #22c55e;
-      --warn: #f59e0b;
+      --bg: #080d0b;
+      --panel: #0c1411;
+      --border: #19382c;
+      --fg: #8df5b2;
+      --fg-bright: #c8ffd9;
+      --muted: #4d8a66;
+      --accent: #38e58d;
+      --warn: #f0c654;
+      --err: #ff6b6b;
     }
+
     * { box-sizing: border-box; }
-    body {
+
+    html, body {
       margin: 0;
-      background: var(--bg);
-      color: var(--text);
-      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-      height: 100dvh;
-      display: flex;
-      flex-direction: column;
+      padding: 0;
+      height: 100%;
+      background: radial-gradient(circle at top, #0f1d17 0%, var(--bg) 65%);
+      color: var(--fg);
+      font-family: "JetBrains Mono", "Fira Code", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 14px;
+      line-height: 1.5;
     }
-    header {
+
+    body::after {
+      content: "";
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(0, 0, 0, 0) 0px,
+        rgba(0, 0, 0, 0) 2px,
+        rgba(0, 0, 0, 0.14) 3px,
+        rgba(0, 0, 0, 0.14) 4px
+      );
+    }
+
+    .shell {
+      max-width: 1080px;
+      height: 100dvh;
+      margin: 0 auto;
+      padding: 12px;
+      display: grid;
+      grid-template-rows: auto auto 1fr auto;
+      gap: 8px;
+    }
+
+    .bar {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
       display: flex;
       flex-wrap: wrap;
-      gap: 10px;
       align-items: center;
       justify-content: space-between;
-      padding: 12px 16px;
-      background: var(--panel);
-      border-bottom: 1px solid var(--border);
+      gap: 8px;
     }
-    .title { font-weight: 700; font-size: 14px; }
-    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
-    select, input, button {
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      border-radius: 6px;
-      padding: 6px 10px;
-      font-family: inherit;
-      font-size: 12px;
-    }
-    button { cursor: pointer; }
-    button:hover { border-color: var(--suami); }
-    .status { font-size: 12px; color: var(--muted); }
-    .status.ok { color: var(--ok); }
-    .status.warn { color: var(--warn); }
-    main {
-      flex: 1;
-      overflow-y: auto;
-      padding: 16px;
+
+    .bar-group {
       display: flex;
-      flex-direction: column;
+      flex-wrap: wrap;
+      align-items: center;
       gap: 10px;
     }
-    .msg {
-      max-width: 78%;
-      padding: 9px 12px;
-      border-radius: 8px;
+
+    .tag {
       border: 1px solid var(--border);
-      background: var(--panel);
-      word-break: break-word;
+      padding: 2px 8px;
+      color: var(--fg-bright);
+      background: #07100c;
     }
-    .msg.mine { align-self: flex-end; border-style: solid; }
-    .msg.other { align-self: flex-start; }
-    .msg.role-suami { border-color: color-mix(in srgb, var(--suami) 65%, transparent); }
-    .msg.role-istri { border-color: color-mix(in srgb, var(--istri) 65%, transparent); }
-    .meta {
-      display: flex;
-      gap: 8px;
-      font-size: 11px;
+
+    .status-ok { color: var(--accent); }
+    .status-warn { color: var(--warn); }
+    .status-err { color: var(--err); }
+
+    .banner {
+      background: #060b09;
+      border: 1px solid var(--border);
+      padding: 8px 12px;
       color: var(--muted);
-      margin-bottom: 4px;
-    }
-    .role-suami .sender { color: var(--suami); font-weight: 700; }
-    .role-istri .sender { color: var(--istri); font-weight: 700; }
-    .sys {
-      align-self: center;
       font-size: 12px;
-      color: var(--muted);
-      padding: 4px 10px;
+      white-space: pre-wrap;
     }
-    form {
-      display: flex;
-      gap: 8px;
-      padding: 12px 16px;
+
+    .banner strong { color: var(--fg-bright); }
+
+    #log {
       background: var(--panel);
-      border-top: 1px solid var(--border);
+      border: 1px solid var(--border);
+      padding: 12px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
     }
-    form input { flex: 1; font-size: 13px; padding: 10px 12px; }
-    form button { padding: 10px 16px; font-weight: 700; }
+
+    .line {
+      word-break: break-word;
+      white-space: pre-wrap;
+    }
+
+    .ts { color: var(--muted); }
+    .room-tag { color: var(--accent); }
+    .sys { color: var(--warn); }
+    .err { color: var(--err); }
+    .sender { color: var(--fg-bright); font-weight: 600; }
+
+    #chatForm {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 8px 12px;
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .prompt {
+      color: var(--accent);
+      white-space: nowrap;
+      user-select: none;
+    }
+
+    #msgInput {
+      width: 100%;
+      background: transparent;
+      border: 0;
+      outline: none;
+      color: var(--fg-bright);
+      font: inherit;
+      caret-color: var(--accent);
+    }
+
+    #msgInput::placeholder { color: var(--muted); }
+
+    button {
+      background: #0f251b;
+      color: var(--fg-bright);
+      border: 1px solid var(--accent);
+      padding: 6px 14px;
+      font: inherit;
+      cursor: pointer;
+    }
+
+    button:hover { background: #163728; }
   </style>
 </head>
 <body>
-  <header>
-    <div class="title">term-chat://home</div>
-    <div class="controls">
-      <label>
-        Peran:
-        <select id="roleSelect">
-          <option value="suami">Suami (Biru)</option>
-          <option value="istri">Istri (Pink)</option>
-        </select>
-      </label>
-      <input id="nameInput" type="text" placeholder="Nama tampilan" maxlength="24" />
-      <input id="roomInput" type="text" placeholder="Kode ruang" maxlength="24" style="width:110px" />
-      <span id="statusText" class="status warn">Mode lokal</span>
-    </div>
-  </header>
+  <div class="shell">
+    <header class="bar">
+      <div class="bar-group">
+        <span class="tag">TERM-CHAT</span>
+        <span id="statusBadge" class="status-warn">Connecting...</span>
+      </div>
+      <div class="bar-group">
+        <span id="userBadge" class="tag">user: -</span>
+        <span id="roomBadge" class="tag">room: #home</span>
+      </div>
+    </header>
 
-  <main id="log"></main>
+    <section class="banner"><strong>[SESSION]</strong> Supabase Realtime · Perintah: <strong>/nick Nama</strong>, <strong>/room kode</strong>, <strong>/clear</strong>, <strong>/help</strong></section>
 
-  <form id="chatForm">
-    <input id="msgInput" type="text" autocomplete="off" placeholder="Ketik pesan atau /nick Nama, /room kode, /clear, /help" />
-    <button type="submit">Kirim</button>
-  </form>
+    <main id="log" aria-live="polite"></main>
+
+    <form id="chatForm">
+      <label id="promptLabel" class="prompt" for="msgInput">user@term-chat:#home$</label>
+      <input id="msgInput" type="text" autocomplete="off" placeholder="Ketik pesan atau /nick Nama, /room kode, /clear, /help" />
+      <button type="submit">Kirim</button>
+    </form>
+  </div>
 
   <script type="module">
     import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
-    // Ganti dengan kredensial proyek Supabase kamu (anon key saja, bukan service_role)
     const SUPABASE_URL = 'https://ntfoxunquxfunykmvvjr.supabase.co';
-   const SUPABASE_ANON_KEY = 'sb_publishable_OPqB0ouwAu8nuieszmkKJg_Bq_k3TMd';
-
-    const hasSupabase =
-      !SUPABASE_URL.includes('YOUR-PROJECT-ID') &&
-      !SUPABASE_ANON_KEY.includes('YOUR-SUPABASE-ANON-KEY');
-
-    const supabase = hasSupabase
-      ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY)
-      : null;
+    const SUPABASE_ANON_KEY = 'sb_publishable_OPqB0ouwAu8nuieszmkKJg_Bq_k3TMd';
 
     const STORAGE_KEY = 'term_chat_profile_v1';
     const LOCAL_MSG_KEY = 'term_chat_messages_v1';
@@ -149,193 +197,217 @@
 
     const profile = { ...defaultProfile, ...JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}') };
     const seenIds = new Set();
-    let activeChannel = null;
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
     const logEl = document.getElementById('log');
-    const roleSelect = document.getElementById('roleSelect');
-    const nameInput = document.getElementById('nameInput');
-    const roomInput = document.getElementById('roomInput');
-    const msgInput = document.getElementById('msgInput');
-    const statusText = document.getElementById('statusText');
+    const formEl = document.getElementById('chatForm');
+    const inputEl = document.getElementById('msgInput');
+    const statusEl = document.getElementById('statusBadge');
+    const userBadgeEl = document.getElementById('userBadge');
+    const roomBadgeEl = document.getElementById('roomBadge');
+    const promptEl = document.getElementById('promptLabel');
+
+    let activeChannel = null;
 
     function saveProfile() {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
-      roleSelect.value = profile.role;
-      nameInput.value = profile.name;
-      roomInput.value = profile.room;
+      updateBadges();
     }
 
-    function setStatus(text, type = 'warn') {
-      statusText.textContent = text;
-      statusText.className = `status ${type}`;
+    function updateBadges() {
+      userBadgeEl.textContent = `${profile.role}:${profile.name}`;
+      roomBadgeEl.textContent = `room: #${profile.room}`;
+      promptEl.textContent = `${profile.name}@term-chat:#${profile.room}$`;
     }
 
-    function appendSystem(text) {
+    function setStatus(text, kind = 'warn') {
+      statusEl.textContent = text;
+      statusEl.className = kind === 'ok' ? 'status-ok' : kind === 'err' ? 'status-err' : 'status-warn';
+    }
+
+    function formatTime(iso) {
+      const d = iso ? new Date(iso) : new Date();
+      return d.toTimeString().slice(0, 8);
+    }
+
+    function appendSystem(text, isError = false) {
       const div = document.createElement('div');
-      div.className = 'sys';
-      div.textContent = text;
+      div.className = `line ${isError ? 'err' : 'sys'}`;
+      div.textContent = `[${formatTime()}] <system> ${text}`;
       logEl.appendChild(div);
       logEl.scrollTop = logEl.scrollHeight;
     }
 
-    function renderMessage(msg) {
-      if (!msg || !msg.id || seenIds.has(msg.id)) return;
-      seenIds.add(msg.id);
-
-      const isMine = msg.sender_id === profile.senderId;
-      const roleClass = msg.sender_role === 'istri' ? 'role-istri' : 'role-suami';
+    function appendMessage(msg) {
+      if (msg.id && seenIds.has(msg.id)) return;
+      if (msg.id) seenIds.add(msg.id);
 
       const div = document.createElement('div');
-      div.className = `msg ${isMine ? 'mine' : 'other'} ${roleClass}`;
+      div.className = 'line';
 
-      const meta = document.createElement('div');
-      meta.className = 'meta';
+      const ts = document.createElement('span');
+      ts.className = 'ts';
+      ts.textContent = `[${formatTime(msg.created_at)}] `;
+
+      const room = document.createElement('span');
+      room.className = 'room-tag';
+      room.textContent = `[#${msg.room || profile.room}] `;
 
       const sender = document.createElement('span');
       sender.className = 'sender';
-      sender.textContent = `${msg.sender_name || msg.sender_role} [${msg.sender_role}]`;
+      sender.textContent = `<${msg.sender_role || 'guest'}:${msg.sender_name || 'anon'}> `;
 
-      const time = document.createElement('span');
-      const d = new Date(msg.created_at || Date.now());
-      time.textContent = d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' });
-
-      meta.append(sender, time);
-
-      const body = document.createElement('div');
+      const body = document.createElement('span');
       body.textContent = msg.body;
 
-      div.append(meta, body);
+      div.append(ts, room, sender, body);
       logEl.appendChild(div);
       logEl.scrollTop = logEl.scrollHeight;
     }
 
-    function saveLocalMessage(msg) {
+    function saveLocalCache(msg) {
       const list = JSON.parse(localStorage.getItem(LOCAL_MSG_KEY) || '[]');
       list.push(msg);
-      localStorage.setItem(LOCAL_MSG_KEY, JSON.stringify(list.slice(-200)));
+      localStorage.setItem(LOCAL_MSG_KEY, JSON.stringify(list.slice(-100)));
     }
 
-    async function loadRoom(room) {
-      logEl.innerHTML = '';
-      seenIds.clear();
+    function renderLocalCache() {
+      const list = JSON.parse(localStorage.getItem(LOCAL_MSG_KEY) || '[]');
+      list.filter((m) => (m.room || 'home') === profile.room).forEach(appendMessage);
+    }
 
-      if (activeChannel && supabase) {
-        await supabase.removeChannel(activeChannel);
-        activeChannel = null;
-      }
-
-      if (!supabase) {
-        setStatus('Mode lokal (belum terhubung Supabase)', 'warn');
-        const list = JSON.parse(localStorage.getItem(LOCAL_MSG_KEY) || '[]')
-          .filter((m) => (m.room || 'home') === room);
-        list.forEach(renderMessage);
-        appendSystem('Isi SUPABASE_URL & SUPABASE_ANON_KEY agar sinkron lintas perangkat.');
-        return;
-      }
-
-      setStatus('Memuat...', 'warn');
+    async function loadHistory() {
       const { data, error } = await supabase
         .from('messages')
         .select('*')
-        .eq('room', room)
+        .eq('room', profile.room)
         .order('created_at', { ascending: true })
         .limit(100);
 
       if (error) {
-        setStatus('Gagal memuat DB', 'warn');
-        appendSystem(`Error: ${error.message}`);
+        appendSystem(`Gagal memuat riwayat: ${error.message}`, true);
+        setStatus(`Error: #${profile.room}`, 'err');
         return;
       }
 
-      (data || []).forEach(renderMessage);
+      (data || []).forEach(appendMessage);
+    }
+
+    async function subscribeRoom() {
+      if (activeChannel) {
+        await supabase.removeChannel(activeChannel);
+        activeChannel = null;
+      }
+
+      setStatus(`Connecting #${profile.room}...`, 'warn');
 
       activeChannel = supabase
-        .channel(`room-${room}`)
+        .channel(`room:${profile.room}`)
         .on(
           'postgres_changes',
-          { event: 'INSERT', schema: 'public', table: 'messages', filter: `room=eq.${room}` },
-          (payload) => renderMessage(payload.new)
+          {
+            event: 'INSERT',
+            schema: 'public',
+            table: 'messages',
+            filter: `room=eq.${profile.room}`
+          },
+          (payload) => {
+            appendMessage(payload.new);
+            saveLocalCache(payload.new);
+          }
         )
         .subscribe((status) => {
           if (status === 'SUBSCRIBED') {
-            setStatus(`Realtime: #${room}`, 'ok');
+            setStatus(`Realtime: #${profile.room}`, 'ok');
+          } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+            setStatus(`Realtime error: #${profile.room}`, 'err');
           }
         });
     }
 
-    async function sendMessage(text) {
-      const trimmed = text.trim();
-      if (!trimmed) return;
+    async function switchRoom(nextRoom) {
+      const clean = nextRoom.trim().replace(/^#/, '').toLowerCase() || 'home';
+      profile.room = clean;
+      saveProfile();
+      logEl.innerHTML = '';
+      seenIds.clear();
+      appendSystem(`Berpindah ke ruang #${profile.room}...`);
+      renderLocalCache();
+      await loadHistory();
+      await subscribeRoom();
+    }
 
-      if (trimmed === '/help') {
-        appendSystem('Perintah: /nick <nama>, /room <kode>, /clear, /help');
-        return;
-      }
-      if (trimmed.startsWith('/nick ')) {
-        profile.name = trimmed.slice(6).trim() || profile.name;
+    async function handleCommand(raw) {
+      const [cmd, ...rest] = raw.trim().split(/\s+/);
+      const arg = rest.join(' ').trim();
+
+      if (cmd === '/nick') {
+        if (!arg) return appendSystem('Format: /nick NamaBaru', true);
+        profile.name = arg.slice(0, 24);
         saveProfile();
-        appendSystem(`Nama diubah menjadi "${profile.name}"`);
-        return;
+        appendSystem(`Nama diubah menjadi '${profile.name}'.`);
+        return true;
       }
-      if (trimmed.startsWith('/room ')) {
-        profile.room = trimmed.slice(6).trim() || 'home';
-        saveProfile();
-        await loadRoom(profile.room);
-        return;
+
+      if (cmd === '/room') {
+        if (!arg) return appendSystem('Format: /room kode-ruang', true);
+        await switchRoom(arg);
+        return true;
       }
-      if (trimmed === '/clear') {
+
+      if (cmd === '/clear') {
         logEl.innerHTML = '';
-        seenIds.clear();
-        if (!supabase) localStorage.removeItem(LOCAL_MSG_KEY);
-        appendSystem('Tampilan lokal dibersihkan.');
-        return;
+        appendSystem('Layar dibersihkan.');
+        return true;
+      }
+
+      if (cmd === '/help') {
+        appendSystem('Perintah: /nick <nama>, /room <kode>, /clear, /help');
+        return true;
+      }
+
+      return false;
+    }
+
+    formEl.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const text = inputEl.value.trim();
+      if (!text) return;
+      inputEl.value = '';
+
+      if (text.startsWith('/')) {
+        const handled = await handleCommand(text);
+        if (handled) return;
       }
 
       const payload = {
-        id: crypto.randomUUID(),
-        room: profile.room || 'home',
+        room: profile.room,
         sender_id: profile.senderId,
-        sender_name: profile.name || profile.role,
+        sender_name: profile.name,
         sender_role: profile.role,
-        body: trimmed,
-        created_at: new Date().toISOString()
+        body: text
       };
 
-      if (!supabase) {
-        saveLocalMessage(payload);
-        renderMessage(payload);
+      const { data, error } = await supabase
+        .from('messages')
+        .insert(payload)
+        .select()
+        .single();
+
+      if (error) {
+        appendSystem(`Gagal kirim: ${error.message}`, true);
         return;
       }
 
-      const { error } = await supabase.from('messages').insert(payload);
-      if (error) {
-        appendSystem(`Gagal kirim: ${error.message}`);
-      }
-    }
-
-    roleSelect.addEventListener('change', () => {
-      profile.role = roleSelect.value;
-      saveProfile();
-    });
-    nameInput.addEventListener('change', () => {
-      profile.name = nameInput.value.trim() || profile.role;
-      saveProfile();
-    });
-    roomInput.addEventListener('change', async () => {
-      profile.room = roomInput.value.trim() || 'home';
-      saveProfile();
-      await loadRoom(profile.room);
+      appendMessage(data);
+      saveLocalCache(data);
     });
 
-    document.getElementById('chatForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const value = msgInput.value;
-      msgInput.value = '';
-      await sendMessage(value);
-    });
-
-    saveProfile();
-    loadRoom(profile.room);
+    updateBadges();
+    appendSystem(`Sesi aktif di ruang #${profile.room}.`);
+    renderLocalCache();
+    await loadHistory();
+    await subscribeRoom();
   </script>
 </body>
 </html>
